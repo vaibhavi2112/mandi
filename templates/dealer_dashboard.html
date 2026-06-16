@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Buyer Dashboard - शेतकरी मित्र{% endblock %}
+{% block content %}
+<nav class="navbar navbar-custom mb-4" style="background: #ff9800;">
+    <div class="container-fluid">
+        <span class="navbar-brand"><i class="fas fa-store"></i> 
+            {% if current_language == 'mr' %}खरेदीदार डॅशबोर्ड
+            {% elif current_language == 'hi' %}खरीदार डैशबोर्ड
+            {% else %}Buyer Dashboard{% endif %}
+        </span>
+        <div>
+            <a href="/profile" class="btn btn-light me-2"><i class="fas fa-user"></i></a>
+            <a href="/logout" class="btn btn-light"><i class="fas fa-sign-out-alt"></i></a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card p-3">
+                <div class="row">
+                    <div class="col-md-4">
+                        <input type="text" class="form-control" id="searchInput" placeholder="Search...">
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-control" id="cropFilter">
+                            <option value="">All Crops</option>
+                            {% for crop in crops %}<option value="{{ crop.id }}">{{ crop.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-control" id="distanceFilter">
+                            <option value="50">Within 50 km</option><option value="100">Within 100 km</option>
+                            <option value="200">Within 200 km</option><option value="0">All locations</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-primary w-100" onclick="filterListings()">Filter</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row" id="listingsGrid">
+        {% for listing in listings %}
+        <div class="col-md-6 mb-3 listing-item" data-crop="{{ listing.crop_id }}" 
+             data-distance="{{ listing.distance if listing.distance else 999 }}" data-name="{{ listing.crop }} {{ listing.farmer_name }}">
+            <div class="card p-3">
+                <div class="row">
+                    <div class="col-md-4">
+                        {% if listing.image %}
+                        <img src="{{ url_for('static', filename=listing.image) }}" class="img-fluid rounded" style="height:100px; width:100%; object-fit:cover;">
+                        {% else %}
+                        <div class="bg-light p-3 text-center rounded"><i class="fas fa-image fa-3x text-muted"></i></div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-8">
+                        <h5>{{ listing.crop }} - {{ listing.variety }} <span class="badge bg-success">{{ listing.quality }}%</span></h5>
+                        <p><strong>Farmer:</strong> {{ listing.farmer_name }}<br>
+                           <strong>Qty:</strong> {{ listing.quantity }} {{ listing.unit }}<br>
+                           <strong>Price:</strong> ₹{{ listing.price }}/{{ listing.unit }}<br>
+                           {% if listing.distance %}<strong>Distance:</strong> {{ listing.distance }} km{% endif %}</p>
+                        <button class="btn btn-success btn-sm" onclick="showContactOptions('{{ listing.id }}')">
+                            <i class="fas fa-phone-alt"></i> Contact
+                        </button>
+                        <button class="btn btn-outline-primary btn-sm" onclick="window.open('https://maps.google.com/?q={{ listing.address }}')">
+                            <i class="fas fa-map-marker-alt"></i> Location
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-md-12"><div class="alert alert-info">No listings available</div></div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Contact Modal -->
+<div class="modal fade" id="contactModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Farmer Contact Information</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="contactModalBody">
+                <div class="text-center"><i class="fas fa-spinner fa-spin fa-3x"></i><p>Loading...</p></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function filterListings() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const crop = document.getElementById('cropFilter').value;
+    const maxDistance = parseFloat(document.getElementById('distanceFilter').value);
+    document.querySelectorAll('.listing-item').forEach(item => {
+        let show = true;
+        const name = item.dataset.name?.toLowerCase() || '';
+        const itemCrop = item.dataset.crop || '';
+        const itemDistance = parseFloat(item.dataset.distance || '999');
+        if (search && !name.includes(search)) show = false;
+        if (crop && itemCrop !== crop) show = false;
+        if (maxDistance > 0 && itemDistance > maxDistance) show = false;
+        item.style.display = show ? 'block' : 'none';
+    });
+}
+
+function showContactOptions(listingId) {
+    const modal = new bootstrap.Modal(document.getElementById('contactModal'));
+    modal.show();
+    document.getElementById('contactModalBody').innerHTML = '<div class="text-center"><i class="fas fa-spinner fa-spin fa-3x"></i><p>Loading...</p></div>';
+    
+    fetch('/get_farmer_details/' + listingId).then(res => res.json()).then(data => {
+        if (!data.success) { document.getElementById('contactModalBody').innerHTML = '<p class="text-danger">Error loading details</p>'; return; }
+        const f = data.farmer, l = data.listing;
+        const whatsappUrl = `https://wa.me/${f.mobile}?text=${encodeURIComponent('I am interested in your ' + l.crop + ' - ' + l.variety)}`;
+        const smsUrl = `sms:${f.mobile}?body=${encodeURIComponent('Interested in your ' + l.crop + ' - ' + l.variety)}`;
+        const callUrl = `tel:${f.mobile}`;
+        const mapUrl = `https://www.google.com/maps/search/?api=1&query=${l.latitude || encodeURIComponent(l.address)}`;
+        
+        document.getElementById('contactModalBody').innerHTML = `
+            <div class="text-center mb-3"><i class="fas fa-user-circle fa-4x text-success"></i><h4>${f.name}</h4>
+            <p>${f.village}, ${f.district}</p></div>
+            <div class="row mb-3">
+                <div class="col-md-6"><div class="card p-3 text-center"><i class="fas fa-phone-alt fa-2x"></i><h5>${f.mobile}</h5></div></div>
+                <div class="col-md-6"><div class="card p-3"><h5>${l.crop} - ${l.variety}</h5><p>${l.quantity} ${l.unit} @ ₹${l.price}/${l.unit}</p></div></div>
+            </div>
+            <p><strong>Address:</strong> ${l.address}</p>
+            <div class="row g-2">
+                <div class="col-md-6"><a href="${callUrl}" class="btn btn-success w-100"><i class="fas fa-phone-alt"></i> Call</a></div>
+                <div class="col-md-6"><a href="${whatsappUrl}" target="_blank" class="btn btn-success w-100" style="background:#25D366"><i class="fab fa-whatsapp"></i> WhatsApp</a></div>
+                <div class="col-md-6"><a href="${smsUrl}" class="btn btn-info text-white w-100"><i class="fas fa-sms"></i> SMS</a></div>
+                <div class="col-md-6"><a href="${mapUrl}" target="_blank" class="btn btn-warning w-100"><i class="fas fa-map-marked-alt"></i> Map</a></div>
+            </div>
+            <div class="alert alert-info mt-3"><small>Contact farmer directly. No middlemen.</small></div>
+        `;
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Mandi Recommendation - शेतकरी मित्र{% endblock %}
+{% block content %}
+<nav class="navbar navbar-custom mb-4">
+    <div class="container-fluid">
+        <span class="navbar-brand"><i class="fas fa-seedling"></i> शेतकरी मित्र</span>
+        <div class="d-flex">
+            <a href="/home" class="btn btn-light me-2"><i class="fas fa-home"></i> Home</a>
+            <a href="/farmer_support" class="btn btn-light me-2"><i class="fas fa-hand-holding-heart"></i> Support</a>
+            <a href="/profile" class="btn btn-light me-2"><i class="fas fa-user"></i></a>
+            <a href="/logout" class="btn btn-light"><i class="fas fa-sign-out-alt"></i></a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card p-4 mb-4">
+                <h4>Mandi Recommendation & Profit Calculator</h4>
+                <div class="row mt-3">
+                    <div class="col-md-4 mb-3">
+                        <select class="form-control" id="cropSelect" onchange="loadVarieties()">
+                            <option value="">Select Crop</option>
+                            {% for crop in crops %}<option value="{{ crop.id }}">{{ crop.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <select class="form-control" id="varietySelect">
+                            <option value="">Select Variety</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <input type="number" class="form-control" id="quantity" value="100" placeholder="Qty (qtl)">
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <button class="btn btn-success w-100" onclick="calculateProfits()">Calculate</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row" id="results" style="display: none;">
+        <div class="col-md-12">
+            <h4 class="mb-3">Best Mandis by Profit</h4>
+            <div id="mandiResults"></div>
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card p-4">
+                <h4 class="mb-3">All Available Mandis</h4>
+                <div class="row">
+                    {% for item in mandis %}
+                    <div class="col-md-4 mb-3">
+                        <div class="card h-100 border-success">
+                            <div class="card-body">
+                                <h5 class="card-title">{{ item.mandi.name_mr if current_language == 'mr' else item.mandi.name_hi if current_language == 'hi' else item.mandi.name }}</h5>
+                                <p class="card-text">
+                                    <i class="fas fa-map-marker-alt text-danger"></i> 
+                                    {% if item.distance %}
+                                        {{ item.distance }} km away
+                                    {% else %}
+                                        Location not set
+                                    {% endif %}<br>
+                                    <i class="fas fa-truck text-info"></i> Transport: ₹{{ item.mandi.transport_cost_per_km }}/km<br>
+                                    <small class="text-muted">{{ item.mandi.address }}</small>
+                                </p>
+                                <small class="text-muted">
+                                    <i class="fas fa-clock"></i> {{ item.mandi.opening_time }}<br>
+                                    <i class="fas fa-phone"></i> {{ item.mandi.phone }}
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function loadVarieties() {
+    const cropId = document.getElementById('cropSelect').value;
+    fetch('/get_varieties/' + cropId).then(res => res.json()).then(data => {
+        let options = '<option value="">Select Variety</option>';
+        data.forEach(v => { options += `<option value="${v.id}">${v.name}</option>`; });
+        document.getElementById('varietySelect').innerHTML = options;
+    });
+}
+
+function calculateProfits() {
+    const cropId = document.getElementById('cropSelect').value;
+    const varietyId = document.getElementById('varietySelect').value;
+    const quantity = document.getElementById('quantity').value;
+    if (!cropId || !varietyId) { alert('Select crop and variety'); return; }
+    
+    fetch(`/calculate_mandi_profits?crop_id=${cropId}&variety_id=${varietyId}&quantity=${quantity}`)
+        .then(res => res.json()).then(data => {
+            if (data.error) { alert(data.error); return; }
+            document.getElementById('results').style.display = 'block';
+            let html = '';
+            data.mandis.forEach((m, i) => {
+                html += `
+                    <div class="card p-3 mb-3">
+                        <div class="row align-items-center">
+                            <div class="col-md-1"><h1>${i+1}</h1></div>
+                            <div class="col-md-4"><h5>${m.mandi_name}</h5><p>Distance: ${m.distance} km</p></div>
+                            <div class="col-md-3"><h5>₹${m.estimated_price}/qtl</h5><p>Transport: ₹${m.transport_cost}</p></div>
+                            <div class="col-md-4"><h3 class="text-success">₹${m.net_profit}</h3><p>Margin: ${m.profit_margin}%</p></div>
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById('mandiResults').innerHTML = html;
+        });
+}
+</script>
+{% endblock %}

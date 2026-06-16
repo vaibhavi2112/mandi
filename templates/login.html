@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Login - शेतकरी मित्र{% endblock %}
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card p-4">
+                <div class="text-center mb-4">
+                    <i class="fas fa-seedling fa-3x text-success"></i>
+                    <h2 class="mt-3">
+                        {% if current_language == 'mr' %}शेतकरी लॉगिन
+                        {% elif current_language == 'hi' %}किसान लॉगिन
+                        {% else %}Farmer Login{% endif %}
+                    </h2>
+                </div>
+                
+                {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+                
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">
+                            {% if current_language == 'mr' %}मोबाईल नंबर
+                            {% elif current_language == 'hi' %}मोबाइल नंबर
+                            {% else %}Mobile Number{% endif %}
+                        </label>
+                        <input type="tel" class="form-control" name="mobile" pattern="[0-9]{10}" required placeholder="9876543210">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">
+                            {% if current_language == 'mr' %}मी आहे
+                            {% elif current_language == 'hi' %}मै हूं
+                            {% else %}I am a{% endif %}
+                        </label>
+                        <select class="form-control" name="user_type" required>
+                            <option value="farmer">
+                                {% if current_language == 'mr' %}शेतकरी
+                                {% elif current_language == 'hi' %}किसान
+                                {% else %}Farmer{% endif %}
+                            </option>
+                            <option value="dealer">
+                                {% if current_language == 'mr' %}व्यापारी
+                                {% elif current_language == 'hi' %}व्यापारी
+                                {% else %}Dealer{% endif %}
+                            </option>
+                        </select>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success w-100">
+                        {% if current_language == 'mr' %}लॉगिन करा
+                        {% elif current_language == 'hi' %}लॉगिन करें
+                        {% else %}Login{% endif %}
+                    </button>
+                </form>
+                
+                <div class="text-center mt-3">
+                    <p>
+                        {% if current_language == 'mr' %}नवीन शेतकरी?
+                        {% elif current_language == 'hi' %}नए किसान?
+                        {% else %}New Farmer?{% endif %}
+                        <a href="/register" class="text-success">
+                            {% if current_language == 'mr' %}नोंदणी करा
+                            {% elif current_language == 'hi' %}पंजीकरण करें
+                            {% else %}Register Here{% endif %}
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
